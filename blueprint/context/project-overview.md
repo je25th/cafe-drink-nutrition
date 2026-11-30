@@ -1,6 +1,6 @@
 # Cafe Drink Nutrition - Project Overview
 
-<!-- blueprint:source-hash 9591eee5bb5849bca6f4e498ba287990e58eb1d3f4a1fca30647c06b67aa0232 -->
+<!-- blueprint:source-hash 31362b2e67988edc7f68a8c5c07a9ccfcd018f18567e93ca5e849b43b2b1d309 -->
 
 > A mobile-first static site (Korean UI) that puts franchise cafe drink nutrition side by side, so people who watch sugar and calories can sort, filter and compare drinks across brands, per cup, including past seasonal drinks.
 
@@ -83,7 +83,7 @@ Not stored: descriptions, photos (copyright), any user data. No per-100ml values
 ### Derived rules
 
 - **Merge (pure, tested):** seen again -> new values, `last_seen` = brand fetch date, `first_seen` kept; new -> `first_seen` = `last_seen` = fetch date; not seen -> kept unchanged. Building twice on the same raw files changes nothing.
-- **Hot/iced:** name starts with "아이스" -> iced; always-cold Starbucks categories (콜드 브루, 프라푸치노, 블렌디드, 피지오) -> iced; otherwise null until fixed in overrides.
+- **Hot/iced:** name contains "아이스" -> iced; name contains "핫" -> hot (both -> null); always-cold Starbucks categories (콜드 브루, 프라푸치노, 블렌디드, 피지오, 리프레셔) or "피지오" in the name -> iced; otherwise null until fixed in overrides.
 - **Starbucks:** every drink Tall/355ml; numbers arrive as strings (e.g. `".3"`); no size or temp field.
 - **Validation (build stops on failure):** kcal > 0; sugar_g <= carbs_g + 1; no duplicate ids in one run (names both product codes); stop and show the diff if more than 10% of a brand's on-sale drinks leave the site in one run or any value changes by more than 50%. An option accepts the diff after review (e.g. a season ended).
 - **Report:** `temp: null` drinks, unmatched overrides, renamed drinks (same code, new name), diff vs last file (added, no longer on sale, back on sale, changed).
