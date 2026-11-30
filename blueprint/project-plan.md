@@ -53,7 +53,7 @@ Later (not v1, see build plan):
 ## 5. Tech - What stack are we using?
 
 - Scrapers: Python, one scraper per brand. Each one outputs the common format. Then a merge step applies the overrides, validates the data and writes `drinks.json`.
-- Validation: e.g. sugar ≤ carbs + 1g, kcal > 0, no two drinks with the same id, and a comparison with the last version (stop if many on-sale drinks disappear at once or values change a lot). The report also shows drinks whose name changed but whose product code stayed the same.
+- Validation: e.g. kcal ≥ 0 (drinks with no kcal value are left out), no two drinks with the same id, and a comparison with the last version (stop if many on-sale drinks disappear at once or values change a lot). The report also shows drinks whose name changed but whose product code stayed the same, and sugar values that don't fit the carbs or kcal (sugar > carbs + 1g, sugar × 4 > kcal + 5); those are kept as published, never guessed.
 - Front end: React + Vite (static build), mobile-friendly. It loads `drinks.json` once and does all sorting, filtering and comparing in the browser.
 - Hosting: free static hosting (e.g. GitHub Pages or Cloudflare Pages).
 - Tests: pytest for the scrapers' parsing and validation; Vitest for the front end's sort, filter and per-100ml logic.
