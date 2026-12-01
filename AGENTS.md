@@ -104,6 +104,8 @@ Scraper (run in `scraper/`, Python 3.12+ in `scraper/.venv`):
 - Set up once: `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'`
   (use a Python 3.12+ interpreter)
 - Test: `.venv/bin/pytest`
+- Build `web/public/drinks.json` from `scraper/raw/`: `.venv/bin/python -m scraper.build_drinks`
+  (prints a report; add `--accept` to write a stopped diff after reviewing it)
 
 Tests: `cd scraper && .venv/bin/pytest` is the test gate for scraper logic. The
 web app has no unit test runner yet; Vitest is planned for the web logic in

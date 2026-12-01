@@ -10,6 +10,7 @@ from scraper.merge import (
     DrinkRecord,
     DrinksFile,
     diff,
+    dump_drinks_file,
     merge,
     parse_drinks_file,
     stop_reasons,
@@ -142,6 +143,37 @@ def test_parse_drinks_file_duplicate_id():
     item = asdict(make_record())
     with pytest.raises(ValueError, match="duplicate id starbucks-카페아메리카노-hot"):
         parse_drinks_file(file_text([item, item]))
+
+
+# dump_drinks_file
+
+
+def test_dump_drinks_file_round_trip():
+    file = make_file(
+        make_record(first_seen="2026-11-20"),
+        make_record(name="카페 라떼", code="2", sugar_g=None, fat_g=2.5),
+    )
+    assert parse_drinks_file(dump_drinks_file(file)) == file
+
+
+def test_dump_drinks_file_is_stable_whatever_the_order():
+    a = make_record(name="가", code="1")
+    b = make_record(name="나", code="2")
+    fetched = {"starbucks": OLD_DAY, "compose": OLD_DAY}
+    one = DrinksFile(OLD_DAY, fetched, {a.id: a, b.id: b})
+    two = DrinksFile(OLD_DAY, dict(reversed(fetched.items())), {b.id: b, a.id: a})
+    assert dump_drinks_file(one) == dump_drinks_file(two)
+
+
+def test_dump_drinks_file_layout():
+    text = dump_drinks_file(make_file(make_record()))
+    assert "카페 아메리카노" in text
+    assert text.endswith("}\n") and not text.endswith("\n\n")
+    data = json.loads(text)
+    assert list(data) == ["version", "fetched", "drinks"]
+    record_keys = list(data["drinks"][0])
+    assert record_keys[0] == "id"
+    assert record_keys[-2:] == ["first_seen", "last_seen"]
 
 
 # merge

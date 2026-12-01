@@ -1,0 +1,76 @@
+{
+  "starbucks": {
+    "9200000004770": {
+      "name": "콜드 브루 트렌타",
+      "size_label": "Trenta",
+      "size_ml": 887
+    },
+    "9200000004769": {
+      "name": "아이스 자몽 허니 블랙 티 트렌타",
+      "size_label": "Trenta",
+      "size_ml": 887
+    },
+    "9200000004753": {
+      "name": "딸기 아사이 레모네이드 스타벅스 리프레셔 트렌타",
+      "size_label": "Trenta",
+      "size_ml": 887
+    },
+    "9200000005310": {
+      "name": "복숭아 아이스 티 트렌타",
+      "size_label": "Trenta",
+      "size_ml": 887
+    },
+    "9200000003661": {
+      "size_label": "Bottle",
+      "size_ml": 500
+    },
+    "9300000004346": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "9300000005406": {
+      "size_label": null,
+      "size_ml": 100
+    },
+    "9300000004348": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "5210008070": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "5210008061": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "9300000005405": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "9300000003771": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "5210008072": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "5210008055": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "9300000002565": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "9300000003775": {
+      "size_label": null,
+      "size_ml": 190
+    },
+    "5210008063": {
+      "size_label": null,
+      "size_ml": 190
+    }
+  }
+}

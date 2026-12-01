@@ -15,3 +15,7 @@ blueprint.local.properties
 
 # Raw brand downloads (local only; they hold drink descriptions)
 scraper/raw/
+
+# Built drink data: local only until publishing is decided (Starbucks terms, before Step 13)
+web/public/drinks.json
+web/public/drinks.json.tmp

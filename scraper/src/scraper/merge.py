@@ -129,6 +129,21 @@ def _parse_record(item: object, where: str, fetched: dict[str, str]) -> DrinkRec
     return record
 
 
+def dump_drinks_file(file: DrinksFile) -> str:
+    """drinks.json text. Sorted, so the same data always gives the same bytes."""
+    drinks = [
+        {
+            "id": record.id,
+            **{f: getattr(record, f) for f in DRINK_FIELDS},
+            "first_seen": record.first_seen,
+            "last_seen": record.last_seen,
+        }
+        for _, record in sorted(file.drinks.items())
+    ]
+    data = {"version": file.version, "fetched": dict(sorted(file.fetched.items())), "drinks": drinks}
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
 def merge(old: DrinksFile | None, run: dict[str, Drink], fetched: dict[str, str]) -> DrinksFile:
     """Records after this run: seen drinks updated, new ones added, the rest kept.
 
