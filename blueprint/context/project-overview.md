@@ -1,6 +1,6 @@
 # Cafe Drink Nutrition - Project Overview
 
-<!-- blueprint:source-hash ab3ee5475565d47881ded6fcfd7b380dcdf7d8d90b2a131d020ef4f88eb1f1e2 -->
+<!-- blueprint:source-hash 4ef5f6382adf485d0d078b92950d05a20573d132ca45b2f73eff1b186def06cb -->
 
 > A mobile-first static site (Korean UI) that puts franchise cafe drink nutrition side by side, so people who watch sugar and calories can sort, filter and compare drinks across brands, per cup, including past seasonal drinks.
 
@@ -16,15 +16,15 @@ Each cafe brand publishes nutrition info on its own site, in its own format, and
 
 ## Features
 
-v1 brands: **Starbucks and Compose Coffee**. Paik's (빽다방) is after v1. Build order (build-plan numbering; 7a/7b moved to Later):
+v1 brands: **Starbucks and Paik's (빽다방)**. Compose Coffee is after v1: its server answers our User-Agent with 403 "Access denied (Other Bot)" (261203). Build order (build-plan numbering; no Step 7):
 
 1. **Project setup** - `scraper/` (Python, pytest) and `web/` (Vite React TS) with a placeholder page. Done.
 2. **Common format** - `Drink` dataclass (one parsed drink, with `code`, no `id`/dates), `to_number(value)` (`"80"` -> 80, `".3"` -> 0.3, `""`/`"-"` -> None), `drink_id(drink)`.
 3. **Starbucks: fetch** - check robots.txt/terms, one JSON per category into `scraper/raw/starbucks/`, 1-2 s apart, plus `fetched_at.txt`.
 4. **Starbucks: parse** - `parse_starbucks(raw_json) -> list[Drink]`; `code` = `product_CD`; Tall/355ml; hot/iced from name and category; find out why two "콜드 브루" share a name.
 5. **Build drinks.json** - 5a one run: overrides (by product code) -> hot/iced for same-name pairs still null -> leave out `kcal: null` -> `drink_id` -> validate. 5b merge into the last `drinks.json` and diff, with the 10%/50% stop rules. 5c the `build` script: read raw, parse, 5a, 5b, write, print the report.
-6a. **Compose: fetch** - check robots.txt/terms, save menu HTML and `fetched_at.txt` into `scraper/raw/compose/`; identify the product code.
-6b. **Compose: parse** - `parse_compose(html) -> list[Drink]` with BeautifulSoup; missing size -> null + override. Both brands in `drinks.json`.
+6a. **Paik's: fetch** - check robots.txt/terms, save the drink menu HTML pages (커피, 빽스치노, 음료) and `fetched_at.txt` into `scraper/raw/paik/`; settle the product code (the pages show none).
+6b. **Paik's: parse** - `parse_paik(html) -> list[Drink]` with BeautifulSoup; size from "컵용량", missing -> null + override. Both brands in `drinks.json`.
 8. **Drink list** - load `/drinks.json` once; a card per drink (name, brand, size ml, big sugar and kcal); "판매 종료" badge via `isOnSale`; data date at the bottom. **Headline feature starts here.**
 9. **Sort and filter** - `filterDrinks(drinks, {brand, category, temp, onSaleOnly})`, `sortDrinks(drinks, key)` (nulls last); chips, "판매 중만" toggle (off by default), sort selector (당류, 칼로리, 카페인).
 10. **Drink detail** - tap a card: all nutrients, official page link, `sugarPercent(sugarG)` (100 g = 100%).
@@ -32,7 +32,7 @@ v1 brands: **Starbucks and Compose Coffee**. Paik's (빽다방) is after v1. Bui
 12. **Compare: view** - per column: name and size (ml) big; CSS bars for 당류, 칼로리, 카페인 (larger value = full width); table of other nutrients; unknown = "-".
 13. **Polish and deploy** - Korean text, empty/loading states, small-screen check, deploy to GitHub Pages.
 
-Later (not v1): compare up to 3, search inside compare, compare list in the URL, "similar drinks" grouping, Paik's then more brands (Mega MGC Coffee), favorites in the browser, automatic data updates (method undecided), per-drink SEO pages and blog links, nearby-cafe map.
+Later (not v1): compare up to 3, search inside compare, compare list in the URL, "similar drinks" grouping, Compose first if its menu pages can be collected (the user is trying to save them by hand), then more brands (Mega MGC Coffee), favorites in the browser, automatic data updates (method undecided), per-drink SEO pages and blog links, nearby-cafe map.
 
 ## Data model
 
@@ -48,13 +48,13 @@ One static file is the whole contract between `scraper/` and `web/`. **Locked by
 
 Values are per cup at `size_ml`. Unknown = `null` (Python `None`), never `0`.
 
-- `code` (string) - the brand's product code (Starbucks `product_CD`). Not the identity; brands can change it
-- `brand` (string) - `starbucks` or `compose` in v1
+- `code` (string) - the brand's product code (Starbucks `product_CD`; Paik's: none on the page, see Open questions). Not the identity; brands can change it
+- `brand` (string) - `starbucks` or `paik` in v1 (`paik` follows the raw folder name)
 - `name` (string) - Korean menu name
 - `category` (string) - the brand's own category
 - `temp` (`"hot"` | `"iced"` | null)
 - `size_label` (string | null) - e.g. `Tall`
-- `size_ml` (number | null) - Starbucks: 355
+- `size_ml` (number | null) - Starbucks: 355; Paik's: per drink from "컵용량" (mostly 660 or 510)
 - `kcal` (number | null)
 - `sugar_g`, `carbs_g`, `protein_g`, `fat_g`, `sat_fat_g` (number | null)
 - `sodium_mg`, `caffeine_mg` (number | null)
@@ -78,13 +78,14 @@ Not stored: descriptions, photos (copyright), any user data. No per-100ml values
 
 ### Raw files (`scraper/raw/<brand>/`)
 
-- Unmodified responses (Starbucks: one JSON per category, e.g. `W0000001` = 콜드 브루; Compose: menu HTML) plus `fetched_at.txt`. Parsers read only these; tests use saved copies as fixtures.
+- Unmodified responses (Starbucks: one JSON per category, e.g. `W0000171` = 콜드 브루; Paik's: one menu HTML page per category) plus `fetched_at.txt`. Parsers read only these; tests use small fixtures (raw files are gitignored).
 
 ### Derived rules
 
 - **Merge (pure, tested):** seen again -> new values, `last_seen` = brand fetch date, `first_seen` kept; new -> `first_seen` = `last_seen` = fetch date; not seen -> kept unchanged. Building twice on the same raw files changes nothing.
 - **Hot/iced:** name contains "아이스" -> iced; name contains "핫" -> hot (both -> null); always-cold Starbucks categories (콜드 브루, 프라푸치노, 블렌디드, 피지오, 리프레셔) or "피지오" in the name -> iced; otherwise null until fixed in overrides. Same-name pair of one brand, both temp null after overrides: higher kcal -> hot, other -> iced (sugar breaks a tie; otherwise both stay null). Starbucks lists some hot/iced pairs under one name (e.g. 피넛 크림 쿠키 아인슈페너).
 - **Starbucks:** every drink Tall/355ml unless fixed in overrides (bottled drinks, Trenta 887ml twins, MINI 709ml, other non-Tall); numbers arrive as strings (e.g. `".3"`); no size or temp field.
+- **Paik's:** each category page holds every drink's numbers and cup size in the HTML; hot/iced is in the name (e.g. `(HOT)`, `(ICED)`); no product code; no carbs or total fat (`carbs_g`, `fat_g` stay null, so the sugar > carbs check cannot run for Paik's).
 - **Validation (build stops on failure):** kcal >= 0 (drinks with `kcal: null` are left out and listed in the report); no duplicate ids in one run (names both product codes); stop and show the diff if more than 10% of a brand's on-sale drinks leave the site in one run or any value changes by more than 50%. An option accepts the diff after review (e.g. a season ended).
 - **Report:** `temp: null` drinks, hot/iced set from a same-name pair, drinks left out without kcal, sugar warnings (sugar_g > carbs_g + 1 or sugar_g * 4 > kcal + 5; values kept as published, a warning, not a stop), unmatched overrides, changed ids (same code, new id: renamed or temp fixed later), diff vs last file (added, no longer on sale, back on sale, changed).
 - **Sugar %:** `sugar_g` as a percent of the Korean daily reference value, 100 g (25 g = 25%).
@@ -123,13 +124,11 @@ Mobile first, one simple page, Korean UI, clean and calm with easy-to-read numbe
 
 > Contradictions and gaps between the plans. Resolve them in the plans, then re-run /overview.
 
-- **Compose product code:** overrides and rename detection need a `code`; if Compose pages have none, `code` and the overrides key need another rule (Step 6a).
-- **temp fixed later:** an override that sets a null temp changes the drink's id, so the old id stays as a "판매 종료" duplicate. Clean up by hand, or let the report flag it?
+- **Paik's product code:** overrides and rename detection need a `code`, and Paik's pages show none (261203). `code` and the overrides key need another rule, e.g. the menu name as shown (Step 6a).
+- **Paik's hot/iced:** names say `(HOT)` / `(ICED)` (English); the hot/iced rule only lists "아이스" and "핫". Extend the rule for Paik's (Step 6b).
 - **`source_url` of off-sale drinks:** the official page may be gone after the season; the link may 404.
 - **`brand` values:** both plans say `brand` but not its form; the overview and Step 2 use codes (`starbucks`). Where do Korean labels for the chips come from?
-- **Category filter across brands:** Starbucks and Compose use different category names. Filter by each brand's raw category, or map them to shared categories?
-- **File locations:** settled: `scraper/overrides.json` (committed), `scraper/raw/` gitignored.
+- **Category filter across brands:** Starbucks and Paik's use different category names. Filter by each brand's raw category, or map them to shared categories?
 - **Per-100ml test:** project-plan §5 says Vitest covers "per-100ml logic", but both plans say no per-100ml values anywhere. Probably should read "sugar %".
 - **Hosting:** project-plan §5 says "GitHub Pages or Cloudflare Pages"; build-plan settles on GitHub Pages.
-- **"the other two are plain HTML"** (build-plan, settled decisions) still counts Paik's; v1 has only Compose.
 - **Detail view form:** modal/sheet or inline expand (no router in v1).

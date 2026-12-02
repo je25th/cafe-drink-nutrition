@@ -13,7 +13,7 @@ This project collects the nutrition info of popular franchise cafe drinks into o
 
 ## 3. Features - What does v1 need?
 
-- All drinks from two brands: Starbucks and Compose Coffee. Paik's (빽다방) comes after v1.
+- All drinks from two brands: Starbucks and Paik's (빽다방). Compose Coffee comes after v1 (its site blocks scrapers, see the build plan's Later list).
 - One list of drinks with brand, name, category, hot/iced, size, kcal, sugar, caffeine and other nutrients.
 - Sort by kcal, sugar or caffeine.
 - Filter by brand, category and hot/iced, and a "판매 중만" (on sale only) toggle.
@@ -30,7 +30,7 @@ Later (not v1, see build plan):
 - Add drinks from inside the compare screen (search).
 - Save the compare list in the URL (shareable link).
 - Grouping "similar drinks" automatically (e.g. all vanilla lattes across brands).
-- More brands: Paik's (빽다방) first, then Mega MGC Coffee, etc.
+- More brands: Compose Coffee first (if its menu pages can be collected, see the build plan), then Mega MGC Coffee, etc.
 - Favorites (saved in the browser).
 - Automatic data updates (how: decide later).
 - Map of nearby cafes.
@@ -48,7 +48,7 @@ Later (not v1, see build plan):
 - Known facts:
   - Starbucks gives one JSON per category, and its values are for Tall size (355ml).
   - Starbucks numbers are strings (sometimes like ".3"). Starbucks has no size or hot/iced field (hot/iced comes from the name).
-  - Compose and Paik's need HTML parsing.
+  - Paik's needs HTML parsing: one page per category, with every drink's numbers and cup size (ml) in the HTML and hot/iced in the name. Its pages have no product code. Its numbers have no carbs or total fat (those stay `null`).
 
 ## 5. Tech - What stack are we using?
 
