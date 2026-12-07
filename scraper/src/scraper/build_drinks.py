@@ -6,21 +6,25 @@ Run from `scraper/`: `.venv/bin/python -m scraper.build_drinks [--accept]`
 import argparse
 import os
 import sys
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 from scraper.build import RunResult, parse_overrides, prepare_run
 from scraper.drink import Drink, drink_id
+from scraper.fetch_paik import CATEGORIES as PAIK_CATEGORIES
 from scraper.fetch_starbucks import CATEGORIES
 from scraper.merge import Diff, diff, dump_drinks_file, merge, parse_drinks_file, stop_reasons
+from scraper.parse_paik import parse_paik
 from scraper.parse_starbucks import parse_starbucks
 
 SCRAPER_DIR = Path(__file__).resolve().parents[2]
 RAW_DIR = SCRAPER_DIR / "raw"
-# [주의] 사이즈는 자동으로 알 수 없다. 스타벅스 음료는 모두 Tall/355ml로 파싱되고,
-# 트렌타·MINI·Bottle·병 주스처럼 다른 사이즈는 이 파일에 손으로 넣은 것만 고쳐진다.
-# 새 비-Tall 음료가 나오면 overrides.json에 직접 추가해야 한다.
+# [주의] 스타벅스 사이즈는 자동으로 알 수 없다. 스타벅스 음료는 모두 Tall/355ml로
+# 파싱되고, 트렌타·MINI·Bottle·병 주스처럼 다른 사이즈는 이 파일에 손으로 넣은 것만
+# 고쳐진다. 새 비-Tall 음료가 나오면 overrides.json에 직접 추가해야 한다.
+# 빽다방은 컵용량에서 읽고, 못 읽으면 리포트 "size unknown"에 나온다.
 OVERRIDES_PATH = SCRAPER_DIR / "overrides.json"
 OUT_PATH = SCRAPER_DIR.parent / "web" / "public" / "drinks.json"
 
@@ -32,6 +36,18 @@ def read_starbucks(raw_dir: Path) -> tuple[list[Drink], str]:
     for code in CATEGORIES:
         drinks += parse_starbucks((raw_dir / f"{code}.json").read_bytes(), code)
     return drinks, fetched
+
+
+def read_paik(raw_dir: Path) -> tuple[list[Drink], list[tuple[str, str]], str]:
+    """Every menu page in raw_dir, parsed: drinks, (code, field) read from "불검출", fetch date."""
+    fetched = (raw_dir / "fetched_at.txt").read_text(encoding="utf-8").strip()
+    drinks: list[Drink] = []
+    undetected: list[tuple[str, str]] = []
+    for slug in PAIK_CATEGORIES:
+        page = parse_paik((raw_dir / f"{slug}.html").read_bytes(), slug)
+        drinks += page.drinks
+        undetected += page.undetected
+    return drinks, undetected, fetched
 
 
 def _show(value: object) -> str:
@@ -46,12 +62,29 @@ def _with_code(drink: Drink) -> str:
     return f"{drink_id(drink)} ({drink.code})"
 
 
-def format_report(run: RunResult, result: Diff, reasons: list[str], first_build: bool) -> str:
-    """The text to review before a build is written."""
+def format_report(
+    run: RunResult,
+    result: Diff,
+    reasons: list[str],
+    first_build: bool,
+    undetected: Sequence[tuple[str, str, str]] = (),
+) -> str:
+    """The text to review before a build is written.
+
+    `undetected` is (brand, code, field) for each value read from "불검출" as 0.
+    """
     sections = [
         _section(
             "temp unknown",
             [_with_code(d) for _, d in sorted(run.drinks.items()) if d.temp is None],
+        ),
+        _section(
+            "size unknown",
+            [_with_code(d) for _, d in sorted(run.drinks.items()) if d.size_ml is None],
+        ),
+        _section(
+            "undetected -> 0",
+            [f"{brand} {code}: {field}" for brand, code, field in undetected],
         ),
         _section(
             "hot/iced from a same-name pair",
@@ -96,8 +129,11 @@ def run(raw_dir: Path, overrides_path: Path, out_path: Path, today: str, accept:
     """Build drinks.json and print the report. Returns the exit code."""
     try:
         overrides = parse_overrides(overrides_path.read_text(encoding="utf-8"))
-        drinks, starbucks_fetched = read_starbucks(raw_dir / "starbucks")
-        fetched = {"starbucks": starbucks_fetched}
+        starbucks, starbucks_fetched = read_starbucks(raw_dir / "starbucks")
+        paik, paik_undetected, paik_fetched = read_paik(raw_dir / "paik")
+        drinks = starbucks + paik
+        fetched = {"starbucks": starbucks_fetched, "paik": paik_fetched}
+        undetected = [("paik", code, field) for code, field in paik_undetected]
         old = parse_drinks_file(out_path.read_text(encoding="utf-8")) if out_path.exists() else None
         result = prepare_run(drinks, overrides)
         merged = merge(old, result.drinks, fetched)
@@ -107,7 +143,7 @@ def run(raw_dir: Path, overrides_path: Path, out_path: Path, today: str, accept:
         return 1
 
     reasons = stop_reasons(old, changes)
-    print(format_report(result, changes, reasons, first_build=old is None))
+    print(format_report(result, changes, reasons, first_build=old is None, undetected=undetected))
     if reasons and not accept:
         print("Not written. Review the diff, then run again with --accept.")
         return 1

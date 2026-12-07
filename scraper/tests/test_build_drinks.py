@@ -6,11 +6,12 @@ import pytest
 
 from scraper import Drink, drink_id
 from scraper.build import RunResult
-from scraper.build_drinks import format_report, read_starbucks, run
+from scraper.build_drinks import format_report, read_paik, read_starbucks, run
 from scraper.fetch_starbucks import CATEGORIES
 from scraper.merge import Change, ChangedId, Diff, parse_drinks_file
 
 COLD_BREW_FILE = Path(__file__).parent / "fixtures" / "starbucks" / "W0000171.json"
+PAIK_FIXTURES = Path(__file__).parent / "fixtures" / "paik"
 TODAY = "2026-12-02"
 TRENTA_OVERRIDE = {"starbucks": {"9200000004770": {"name": "콜드 브루 트렌타"}}}
 
@@ -55,12 +56,19 @@ def empty_run(**changes):
 
 def test_format_report_empty_sections_say_none():
     text = format_report(empty_run(), empty_diff(), [], first_build=False)
-    assert text.splitlines()[:2] == ["temp unknown: 0", "  none"]
-    assert text.count("  none") == 11
+    assert text.splitlines()[:6] == [
+        "temp unknown: 0",
+        "  none",
+        "size unknown: 0",
+        "  none",
+        "undetected -> 0: 0",
+        "  none",
+    ]
+    assert text.count("  none") == 13
 
 
 def test_format_report_entries():
-    unknown = make_drink(name="블랙 티", code="11", temp=None)
+    unknown = make_drink(name="블랙 티", code="11", temp=None, size_ml=None)
     hot = make_drink(name="아인슈페너", code="12", kcal=470)
     no_kcal = make_drink(name="에스프레소 플라이트", code="13", kcal=None)
     sweet = make_drink(name="피지오", code="14", sugar_g=16, carbs_g=0)
@@ -78,10 +86,15 @@ def test_format_report_entries():
         changed=[Change("starbucks-라떼-hot", "sugar_g", None, 10)],
         changed_ids=[ChangedId("starbucks", "7", "starbucks-아인슈페너", "starbucks-아인슈페너-hot")],
     )
-    lines = format_report(result, changes, [], first_build=False).splitlines()
+    undetected = [("paik", "제로슈거매실티HOT", "sugar_g")]
+    lines = format_report(result, changes, [], first_build=False, undetected=undetected).splitlines()
     assert lines == [
         "temp unknown: 1",
         "  starbucks-블랙티 (11)",
+        "size unknown: 1",
+        "  starbucks-블랙티 (11)",
+        "undetected -> 0: 1",
+        "  paik 제로슈거매실티HOT: sugar_g",
         "hot/iced from a same-name pair: 1",
         "  starbucks-아인슈페너-hot (12) kcal 470",
         "left out without kcal: 1",
@@ -130,6 +143,8 @@ def paths(tmp_path):
         (starbucks / f"{code}.json").write_text('{"list": []}', encoding="utf-8")
     shutil.copy(COLD_BREW_FILE, starbucks / "W0000171.json")
     (starbucks / "fetched_at.txt").write_text("2026-11-27\n", encoding="utf-8")
+    shutil.copytree(PAIK_FIXTURES, raw / "paik")
+    (raw / "paik" / "fetched_at.txt").write_text("2026-12-03\n", encoding="utf-8")
     overrides = tmp_path / "overrides.json"
     overrides.write_text(json.dumps(TRENTA_OVERRIDE, ensure_ascii=False), encoding="utf-8")
     out = tmp_path / "web" / "public" / "drinks.json"
@@ -147,16 +162,31 @@ def test_read_starbucks(paths):
     assert len(drinks) == 22
 
 
+def test_read_paik(paths):
+    drinks, undetected, fetched = read_paik(paths[0] / "paik")
+    assert fetched == "2026-12-03"
+    assert [d.category for d in drinks] == ["커피"] * 5 + ["빽스치노"] + ["음료"] * 2
+    assert undetected == [
+        ("디카페인더블에스프레소", "sugar_g"),
+        ("아이스티샷추가(아샷추)", "sugar_g"),
+        ("아이스티샷추가(아샷추)", "caffeine_mg"),
+    ]
+
+
 def test_run_first_build_writes_the_file(paths, capsys):
     assert build(paths) == 0
     file = parse_drinks_file(paths[2].read_text(encoding="utf-8"))
     assert file.version == TODAY
-    assert file.fetched == {"starbucks": "2026-11-27"}
-    assert len(file.drinks) == 22
+    assert file.fetched == {"paik": "2026-12-03", "starbucks": "2026-11-27"}
+    assert len(file.drinks) == 29
     assert "starbucks-콜드브루트렌타-iced" in file.drinks
+    assert "paik-시그니처딥크림라떼-hot" in file.drinks
+    assert "paik-콜드브루오리지널커피원액" not in file.drinks
     output = capsys.readouterr().out
-    assert "added: 22 (first build)" in output
-    assert f"Wrote {paths[2]} (22 drinks)" in output
+    assert "added: 29 (first build)" in output
+    assert "  paik 아이스티샷추가(아샷추): caffeine_mg" in output
+    assert "  paik-포도주스 (포도주스)" in output
+    assert f"Wrote {paths[2]} (29 drinks)" in output
     assert not paths[2].with_name("drinks.json.tmp").exists()
 
 
@@ -183,8 +213,8 @@ def test_run_stopped_diff_writes_nothing_unless_accepted(paths, capsys):
 
     assert build(paths, accept=True) == 0
     file = parse_drinks_file(out.read_text(encoding="utf-8"))
-    assert file.fetched == {"starbucks": "2026-12-01"}
-    assert len(file.drinks) == 22
+    assert file.fetched == {"paik": "2026-12-03", "starbucks": "2026-12-01"}
+    assert len(file.drinks) == 29
 
 
 def fails(paths, capsys, message):
@@ -214,10 +244,25 @@ def test_run_broken_old_file(paths, capsys):
     assert paths[2].read_text(encoding="utf-8") == "{"
 
 
-@pytest.mark.parametrize("name", ["W0000060.json", "fetched_at.txt"])
-def test_run_missing_raw_file(paths, capsys, name):
-    (paths[0] / "starbucks" / name).unlink()
-    fails(paths, capsys, name)
+@pytest.mark.parametrize(
+    "path",
+    [
+        "starbucks/W0000060.json",
+        "starbucks/fetched_at.txt",
+        "paik/menu_drink.html",
+        "paik/fetched_at.txt",
+    ],
+)
+def test_run_missing_raw_file(paths, capsys, path):
+    (paths[0] / path).unlink()
+    fails(paths, capsys, path)
+    assert not paths[2].exists()
+
+
+def test_run_broken_paik_page(paths, capsys):
+    (paths[0] / "paik" / "menu_ccino.html").write_text("<html></html>", encoding="utf-8")
+    fails(paths, capsys, "paik menu_ccino: expected one menu_list, found 0")
+    assert not paths[2].exists()
     assert not paths[2].exists()
 
 
