@@ -13,6 +13,8 @@ from pathlib import Path
 
 import requests
 
+from scraper.fetch_common import DELAY_SECONDS, TIMEOUT_SECONDS, USER_AGENT, FetchError
+
 CATEGORIES = {
     "W0000171": "콜드 브루",
     "W0000060": "브루드 커피",
@@ -29,11 +31,6 @@ CATEGORIES = {
 # behind it (new drinks were missing on 261127).
 LIST_URL = "https://www.starbucks.co.kr/menu/productListAjax.do"
 DRINK_LIST_PAGE_URL = "https://www.starbucks.co.kr/menu/drink_list.do"
-USER_AGENT = (
-    "cafe-drink-nutrition-scraper (+https://github.com/je25th/cafe-drink-nutrition)"
-)
-DELAY_SECONDS = 1.5
-TIMEOUT_SECONDS = 10
 RAW_DIR = Path(__file__).resolve().parents[2] / "raw" / "starbucks"
 
 # 카테고리 확인: 목록 페이지 원본 HTML 속 JS 코드를 "글자로 검색"한다.
@@ -46,10 +43,6 @@ RAW_DIR = Path(__file__).resolve().parents[2] / "raw" / "starbucks"
 # 직접 고쳐야 한다.
 _CATEGORY_FUNCTION = re.compile(r"function getCateCodeCng\(.*?return result;", re.S)
 _CATEGORY_CODE = re.compile(r'result\s*=\s*"(W\d+)"')
-
-
-class FetchError(Exception):
-    """A category could not be downloaded or is not the expected JSON."""
 
 
 def page_category_codes(html: str) -> set[str]:

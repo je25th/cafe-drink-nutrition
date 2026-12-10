@@ -1,7 +1,4 @@
-"""Settings and the error type shared by the brand fetch scripts.
-
-`fetch_starbucks.py` still has its own copy; it moves here in a later change.
-"""
+"""Settings and the error type shared by the brand fetch scripts."""
 
 USER_AGENT = (
     "cafe-drink-nutrition-scraper (+https://github.com/je25th/cafe-drink-nutrition)"
