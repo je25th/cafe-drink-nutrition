@@ -98,6 +98,7 @@ Web (run in `web/`, npm):
 - Build (includes typecheck, `tsc -b`): `npm run build`
 - Preview the build: `npm run preview`
 - Lint (oxlint): `npm run lint`
+- Test (Vitest): `npm test` (watch mode: `npm run test:watch`)
 
 Scraper (run in `scraper/`, Python 3.12+ in `scraper/.venv`):
 
@@ -107,9 +108,9 @@ Scraper (run in `scraper/`, Python 3.12+ in `scraper/.venv`):
 - Build `web/public/drinks.json` from `scraper/raw/`: `.venv/bin/python -m scraper.build_drinks`
   (prints a report; add `--accept` to write a stopped diff after reviewing it)
 
-Tests: `cd scraper && .venv/bin/pytest` is the test gate for scraper logic. The
-web app has no unit test runner yet; Vitest is planned for the web logic in
-`web/src/lib/` (add it with `/tests` before the first web logic step).
+Tests: `cd scraper && .venv/bin/pytest` is the test gate for scraper logic, and
+`cd web && npm test` (Vitest) is the test gate for web logic in `web/src/lib/`
+(tests sit next to the code as `*.test.ts`).
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser
